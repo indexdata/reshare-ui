@@ -86,7 +86,7 @@ const ViewEntry = ({ entry }) => {
       >
         <address style={{ fontStyle: 'normal' }}>
           {addressComponents.map((component, index) => (
-            <div key={`${address.id}-${component.type}-${component.seq}-${index}`}>
+            <div key={`${component.type}-${component.seq}-${index}`}>
               {component.value}
             </div>
           ))}
@@ -227,8 +227,8 @@ const ViewEntry = ({ entry }) => {
       }
       { entry.addresses &&
         <Row>
-          { entry.addresses.map((address) => {
-            return (<React.Fragment key={address.id}>{formatAddress(address)}</React.Fragment>);
+          { entry.addresses.map((address, index) => {
+            return (<React.Fragment key={`${address.type}-${index}`}>{formatAddress(address)}</React.Fragment>);
           })}
         </Row>
       }

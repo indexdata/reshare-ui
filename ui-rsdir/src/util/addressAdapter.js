@@ -46,14 +46,12 @@ const pluginCountryCode = (address, addressPlugin) => {
 export const apiAddressToPluginAddress = (address = {}, addressPlugin) => ({
   addressLabel: address.type,
   countryCode: pluginCountryCode(address, addressPlugin),
-  id: address.id,
-  lines: (address.addressComponents || []).map((component, index) => {
+  lines: (address.addressComponents || []).map(component => {
     const mapping = mappingForComponent(component);
 
     if (!mapping) return null;
 
     return {
-      id: `${address.id || 'new-address'}-${component.seq ?? index}`,
       type: { value: mapping.lineType },
       value: component.value,
     };

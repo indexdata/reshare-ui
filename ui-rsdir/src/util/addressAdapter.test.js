@@ -11,7 +11,6 @@ import {
 describe('addressAdapter', () => {
   it('adds the k-int plugin fields to an API address before form registration', () => {
     const address = {
-      id: 'address-id',
       type: 'Default',
       addressComponents: [
         { seq: 0, type: 'Thoroughfare', value: '123 Main Street' },
@@ -34,7 +33,6 @@ describe('addressAdapter', () => {
 
   it('converts API components to generic-plugin lines', () => {
     const pluginAddress = apiAddressToPluginAddress({
-      id: 'address-id',
       type: 'Shipping',
       addressComponents: [
         { seq: 12, type: 'Thoroughfare', value: '123 Main Street' },
@@ -46,18 +44,16 @@ describe('addressAdapter', () => {
     expect(pluginAddress).toEqual({
       addressLabel: 'Shipping',
       countryCode: 'generic',
-      id: 'address-id',
       lines: [
-        { id: 'address-id-12', type: { value: 'thoroughfare' }, value: '123 Main Street' },
-        { id: 'address-id-3', type: { value: 'postalcodeortown' }, value: 'Springfield' },
-        { id: 'address-id-13', type: { value: 'country' }, value: 'US' },
+        { type: { value: 'thoroughfare' }, value: '123 Main Street' },
+        { type: { value: 'postalcodeortown' }, value: 'Springfield' },
+        { type: { value: 'country' }, value: 'US' },
       ],
     });
   });
 
   it('maps plugin-only fields to Other using stable sequences', () => {
     const apiAddress = pluginAddressToApiAddress({
-      id: 'address-id',
       type: 'Default',
       department: 'Shipping',
       premise: 'Main Library',
@@ -147,7 +143,6 @@ describe('addressAdapter', () => {
 
   it('converts North American address lines through the selected plugin', () => {
     const address = {
-      id: 'address-id',
       type: 'Default',
       addressComponents: [
         { seq: 1, type: 'Other', value: 'Main Library' },

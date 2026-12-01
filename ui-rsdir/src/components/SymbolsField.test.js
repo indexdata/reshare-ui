@@ -59,7 +59,7 @@ describe('adding a Symbol with a conflicting Authority', () => {
       </IntlProvider>
     );
     const { rerender } = render(editor({
-      symbols: apiSymbolsToFormSymbols([{ id: 'existing-symbol', authority: 'ISIL', symbol: 'EXISTING' }]),
+      symbols: apiSymbolsToFormSymbols([{ authority: 'ISIL', symbol: 'EXISTING' }]),
     }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Add symbol' }));
@@ -72,7 +72,7 @@ describe('adding a Symbol with a conflicting Authority', () => {
 
     if (refresh) {
       rerender(editor({
-        symbols: apiSymbolsToFormSymbols([{ id: 'existing-symbol', authority: 'ISIL', symbol: 'UPDATED' }]),
+        symbols: apiSymbolsToFormSymbols([{ authority: 'ISIL', symbol: 'UPDATED' }]),
       }));
     }
 
