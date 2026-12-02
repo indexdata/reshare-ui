@@ -8,6 +8,7 @@ import {
   Button,
   Col,
   FormattedUTCDate,
+  Icon,
   IconButton,
   KeyValue,
   Layout,
@@ -18,6 +19,7 @@ import {
 import { SimpleTable, useOkapiKy, useOkapiQuery } from '@projectreshare/stripes-reshare';
 import useDirectoryPermissions from '../hooks/useDirectoryPermissions';
 import ClosureForm, { validateClosure } from './ClosureForm';
+import css from './EntryClosuresEditor.css';
 
 const entryPath = id => `directory/entries/by-id/${id}`;
 const closuresPath = 'directory/closures';
@@ -30,6 +32,16 @@ const byDate = (column, other) => (a, b) => (
   || String(a[other]).localeCompare(String(b[other]))
   || String(a.id).localeCompare(String(b.id))
 );
+
+// The directory only allows Branch -> Institution -> Consortium, so the type of the
+// ancestor storing an inherited closure follows from the entry's own type and parent.
+// Returns undefined when the entry's type does not settle it.
+const inheritedFromType = (entry, closure) => {
+  if (closure.entry === entry.parent) {
+    return { Branch: 'Institution', Institution: 'Consortium' }[entry.type];
+  }
+  return entry.type === 'Branch' ? 'Consortium' : undefined;
+};
 
 const EntryClosuresEditor = ({ id }) => {
   const callout = useContext(CalloutContext);
@@ -48,6 +60,8 @@ const EntryClosuresEditor = ({ id }) => {
   });
 
   const closures = entryQuery.data?.closures || [];
+  // Compare with the id the server returns; the route id may differ in case.
+  const isInherited = closure => closure.entry !== entryQuery.data?.id;
 
   const invalidateClosureQueries = async () => {
     await queryClient.invalidateQueries(entryPath(id));
@@ -184,11 +198,32 @@ const EntryClosuresEditor = ({ id }) => {
       label: intl.formatMessage({ id: 'ui-rsdir.closure.reason' }),
     },
     {
+      key: 'source',
+      label: intl.formatMessage({ id: 'ui-rsdir.closure.source' }),
+      render: closure => {
+        if (!isInherited(closure)) return null;
+        const type = inheritedFromType(entryQuery.data, closure);
+        return (
+          <span className={css.inheritedNote}>
+            <Icon icon="arrow-up" size="small" aria-hidden="true" />
+            {type
+              ? (
+                <FormattedMessage
+                  id="ui-rsdir.closure.inheritedFrom"
+                  values={{ type: intl.formatMessage({ id: `ui-rsdir.entryType.${type}` }) }}
+                />
+              )
+              : <FormattedMessage id="ui-rsdir.closure.inheritedFromParent" />}
+          </span>
+        );
+      },
+    },
+    {
       key: 'actions',
       label: <FormattedMessage id="stripes-reshare.actions" />,
       hideLabel: true,
       fit: true,
-      render: closure => (
+      render: closure => (isInherited(closure) ? null : (
         <Layout className="full flex justify-end">
           <IconButton
             aria-label={intl.formatMessage({ id: 'ui-rsdir.closure.edit.action' }, { reason: closure.reason })}
@@ -204,7 +239,7 @@ const EntryClosuresEditor = ({ id }) => {
             onClick={() => deleter.mutate(closure.id)}
           />
         </Layout>
-      ),
+      )),
     },
   ];
 
@@ -279,7 +314,10 @@ const EntryClosuresEditor = ({ id }) => {
       <SimpleTable
         id="entry-closures-list"
         caption={intl.formatMessage({ id: 'ui-rsdir.entry.section.closures' })}
-        columns={isConsortiumAdmin ? columns : columns.filter(column => column.key !== 'actions')}
+        columns={columns.filter(column => (
+          (column.key !== 'source' || closures.some(isInherited)) &&
+          (column.key !== 'actions' || isConsortiumAdmin)
+        ))}
         rows={closures}
         emptyMessage={intl.formatMessage({ id: 'ui-rsdir.closures.empty' })}
         loading={entryQuery.isFetching}

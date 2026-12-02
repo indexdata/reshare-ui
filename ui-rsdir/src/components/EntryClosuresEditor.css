@@ -1,0 +1,9 @@
+/* Marks a closure stored on an ancestor entry, as for inherited settings fields. */
+.inheritedNote {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gutter-static-one-third);
+  font-size: var(--font-size-small);
+  color: var(--color-text-p2);
+  white-space: nowrap;
+}
