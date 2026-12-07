@@ -17,7 +17,8 @@ describe('addressAdapter', () => {
         { seq: 1, type: 'Locality', value: 'Springfield' },
         { seq: 2, type: 'AdministrativeArea', value: 'IL' },
         { seq: 3, type: 'PostalCode', value: '62701' },
-        { seq: 4, type: 'CountryCode', value: 'US' },
+        { seq: 4, type: 'Country', value: 'United States' },
+        { seq: 5, type: 'CountryCode', value: 'US' },
       ],
     };
 
@@ -27,17 +28,19 @@ describe('addressAdapter', () => {
       locality: 'Springfield',
       administrativeArea: 'IL',
       postalCode: '62701',
-      country: 'US',
+      country: 'United States',
     });
   });
 
-  it('converts API components to generic-plugin lines', () => {
+  it('converts API components to generic-plugin lines by type alone', () => {
     const pluginAddress = apiAddressToPluginAddress({
       type: 'Shipping',
       addressComponents: [
         { seq: 12, type: 'Thoroughfare', value: '123 Main Street' },
-        { seq: 3, type: 'Other', value: 'Springfield' },
-        { seq: 13, type: 'CountryCode', value: 'US' },
+        { seq: 30, type: 'PostalCodeOrTown', value: 'Springfield' },
+        { seq: 3, type: 'Other', value: 'Legacy line' },
+        { seq: 13, type: 'Country', value: 'United States' },
+        { seq: 14, type: 'CountryCode', value: 'US' },
       ],
     }, addressPluginGeneric);
 
@@ -47,12 +50,12 @@ describe('addressAdapter', () => {
       lines: [
         { type: { value: 'thoroughfare' }, value: '123 Main Street' },
         { type: { value: 'postalcodeortown' }, value: 'Springfield' },
-        { type: { value: 'country' }, value: 'US' },
+        { type: { value: 'country' }, value: 'United States' },
       ],
     });
   });
 
-  it('maps plugin-only fields to Other using stable sequences', () => {
+  it('maps plugin fields to named component types in field order', () => {
     const apiAddress = pluginAddressToApiAddress({
       type: 'Default',
       department: 'Shipping',
@@ -64,20 +67,39 @@ describe('addressAdapter', () => {
       postalCode: '62701',
       postBox: 'PO Box 1',
       postOffice: 'Springfield Post Office',
-      country: 'US',
+      country: 'United States',
     }, addressPluginGeneric);
 
     expect(apiAddress.addressComponents).toEqual([
-      { seq: 0, type: 'Other', value: 'Shipping' },
-      { seq: 1, type: 'Other', value: 'Main Library' },
+      { seq: 0, type: 'Department', value: 'Shipping' },
+      { seq: 1, type: 'Premise', value: 'Main Library' },
       { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
-      { seq: 3, type: 'Other', value: 'Springfield' },
+      { seq: 3, type: 'PostalCodeOrTown', value: 'Springfield' },
       { seq: 4, type: 'Locality', value: 'Sangamon County' },
       { seq: 5, type: 'AdministrativeArea', value: 'IL' },
       { seq: 6, type: 'PostalCode', value: '62701' },
-      { seq: 7, type: 'Other', value: 'PO Box 1' },
-      { seq: 8, type: 'Other', value: 'Springfield Post Office' },
-      { seq: 9, type: 'CountryCode', value: 'US' },
+      { seq: 7, type: 'PostBox', value: 'PO Box 1' },
+      { seq: 8, type: 'PostOffice', value: 'Springfield Post Office' },
+      { seq: 9, type: 'Country', value: 'United States' },
+    ]);
+  });
+
+  it('saves the country field as Country and keeps CountryCode unchanged', () => {
+    const apiAddress = pluginAddressToApiAddress({
+      type: 'Shipping',
+      thoroughfare: 'Njalsgade 76',
+      country: 'Denmark',
+      addressComponents: [
+        { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+        { seq: 9, type: 'Country', value: 'Danmark' },
+        { seq: 10, type: 'CountryCode', value: 'DK' },
+      ],
+    }, addressPluginGeneric);
+
+    expect(apiAddress.addressComponents).toEqual([
+      { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+      { seq: 9, type: 'Country', value: 'Denmark' },
+      { seq: 10, type: 'CountryCode', value: 'DK' },
     ]);
   });
 
@@ -145,12 +167,13 @@ describe('addressAdapter', () => {
     const address = {
       type: 'Default',
       addressComponents: [
-        { seq: 1, type: 'Other', value: 'Main Library' },
+        { seq: 1, type: 'Premise', value: 'Main Library' },
         { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
         { seq: 4, type: 'Locality', value: 'Springfield' },
         { seq: 5, type: 'AdministrativeArea', value: 'IL' },
         { seq: 6, type: 'PostalCode', value: '62701' },
-        { seq: 9, type: 'CountryCode', value: 'US' },
+        { seq: 9, type: 'Country', value: 'United States' },
+        { seq: 10, type: 'CountryCode', value: 'US' },
       ],
     };
 
@@ -159,7 +182,7 @@ describe('addressAdapter', () => {
     expect(formAddress).toEqual(expect.objectContaining({
       addressLineOne: 'Main Library',
       addressLineTwo: '123 Main Street',
-      country: 'US',
+      country: 'United States',
       countryCode: 'US',
     }));
     expect(pluginAddressToApiAddress(formAddress, addressPluginNorthAmerica).addressComponents)
@@ -175,23 +198,24 @@ describe('addressAdapter', () => {
       postalCode: 'SW1A 1AA',
       country: 'UK',
       addressComponents: [
-        { seq: 0, type: 'Other', value: 'Shipping department' },
+        { seq: 0, type: 'Department', value: 'Shipping department' },
       ],
     }, addressPluginBritishIsles);
 
     expect(apiAddress.addressComponents).toContainEqual(
-      { seq: 0, type: 'Other', value: 'Shipping department' }
+      { seq: 0, type: 'Department', value: 'Shipping department' }
     );
   });
 
-  it('orders reserved Other fields and retains duplicates and legacy values', () => {
+  it('orders named fields before Other and retains duplicates and legacy values', () => {
     const displayed = apiAddressToDisplayComponents({
       addressComponents: [
         { seq: 20, type: 'Other', value: 'Legacy note' },
-        { seq: 8, type: 'Other', value: 'Main post office' },
+        { seq: 8, type: 'PostOffice', value: 'Main post office' },
         { seq: 2, type: 'Thoroughfare', value: 'First street line' },
         { seq: 1, type: 'Thoroughfare', value: 'Second street line' },
-        { seq: 0, type: 'Other', value: 'Shipping department' },
+        { seq: 30, type: 'Department', value: 'Shipping department' },
+        { seq: 0, type: 'Other', value: 'Legacy department' },
         { seq: 21, type: 'Other', value: '' },
       ],
     }, addressPluginGeneric.fieldOrder);
@@ -201,7 +225,147 @@ describe('addressAdapter', () => {
       'Second street line',
       'First street line',
       'Main post office',
+      'Legacy department',
       'Legacy note',
+    ]);
+  });
+
+  describe('addresses saved by earlier builds', () => {
+    const legacyAddress = {
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 0, type: 'Other', value: 'ILL Office' },
+        { seq: 1, type: 'Other', value: 'Main Building' },
+        { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+        { seq: 3, type: 'Other', value: '2300 København S' },
+        { seq: 7, type: 'Other', value: 'PO Box 1' },
+        { seq: 8, type: 'Other', value: 'Central' },
+        { seq: 9, type: 'CountryCode', value: 'DK' },
+      ],
+    };
+
+    it('reads Other by seq when every component is at its earlier UI position', () => {
+      expect(apiAddressToFormAddress(legacyAddress, addressPluginGeneric)).toEqual(expect.objectContaining({
+        department: 'ILL Office',
+        premise: 'Main Building',
+        thoroughfare: 'Njalsgade 76',
+        postalCodeOrTown: '2300 København S',
+        postBox: 'PO Box 1',
+        postOffice: 'Central',
+        country: 'DK',
+      }));
+    });
+
+    it('saves an earlier-layout address with named types', () => {
+      const formAddress = apiAddressToFormAddress(legacyAddress, addressPluginGeneric);
+
+      expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+        { seq: 0, type: 'Department', value: 'ILL Office' },
+        { seq: 1, type: 'Premise', value: 'Main Building' },
+        { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+        { seq: 3, type: 'PostalCodeOrTown', value: '2300 København S' },
+        { seq: 7, type: 'PostBox', value: 'PO Box 1' },
+        { seq: 8, type: 'PostOffice', value: 'Central' },
+        { seq: 9, type: 'CountryCode', value: 'DK' },
+      ]);
+    });
+
+    it('displays an earlier-layout address in field order', () => {
+      expect(apiAddressToDisplayComponents(legacyAddress, addressPluginGeneric.fieldOrder)
+        .map(component => component.value)).toEqual([
+        'ILL Office',
+        'Main Building',
+        'Njalsgade 76',
+        '2300 København S',
+        'PO Box 1',
+        'Central',
+        'DK',
+      ]);
+    });
+
+    it('does not read Other by seq when any component is elsewhere', () => {
+      const address = {
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'Mann Library' },
+          { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
+        ],
+      };
+
+      const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
+
+      expect(formAddress.department).toBeUndefined();
+      expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+        { seq: 0, type: 'Other', value: 'Mann Library' },
+        { seq: 2, type: 'Thoroughfare', value: '237 Mann Dr' },
+      ]);
+    });
+  });
+
+  describe('an address with a CountryCode and no Country', () => {
+    const address = {
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 5, type: 'CountryCode', value: 'US' },
+      ],
+    };
+
+    it('shows the code in the country field', () => {
+      expect(apiAddressToFormAddress(address, addressPluginGeneric).country).toBe('US');
+    });
+
+    it('does not save an unchanged code as a Country', () => {
+      const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
+
+      expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 5, type: 'CountryCode', value: 'US' },
+      ]);
+    });
+
+    it('saves an edited country as a Country and keeps the code', () => {
+      const formAddress = {
+        ...apiAddressToFormAddress(address, addressPluginGeneric),
+        country: 'United States',
+      };
+
+      expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 5, type: 'CountryCode', value: 'US' },
+        { seq: 9, type: 'Country', value: 'United States' },
+      ]);
+    });
+
+    it('displays the code in the country position', () => {
+      const displayed = apiAddressToDisplayComponents({
+        addressComponents: [
+          { seq: 0, type: 'CountryCode', value: 'US' },
+          { seq: 1, type: 'Other', value: 'Loading dock' },
+          { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        ],
+      }, addressPluginGeneric.fieldOrder);
+
+      expect(displayed.map(component => component.value)).toEqual([
+        '123 Main Street',
+        'US',
+        'Loading dock',
+      ]);
+    });
+  });
+
+  it('displays the Country name and not the CountryCode when both exist', () => {
+    const displayed = apiAddressToDisplayComponents({
+      addressComponents: [
+        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 9, type: 'Country', value: 'United States' },
+        { seq: 10, type: 'CountryCode', value: 'US' },
+      ],
+    }, addressPluginGeneric.fieldOrder);
+
+    expect(displayed.map(component => component.value)).toEqual([
+      '123 Main Street',
+      'United States',
     ]);
   });
 

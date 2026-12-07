@@ -1,14 +1,19 @@
+// Each plugin field maps to its own Directory component type, which alone
+// identifies the field. seq is written only to order components; it follows
+// the generic plugin's field order. CountryCode (an ISO 3166-1 alpha-2 code)
+// is not a plugin field: it is kept unchanged on save and selects the plugin's
+// country, while the free-text country field maps to Country.
 const ADDRESS_FIELD_MAPPINGS = [
-  { field: 'department', lineType: 'department', pluginType: 'Department', componentType: 'Other', seq: 0 },
-  { field: 'premise', lineType: 'premise', pluginType: 'Premise', componentType: 'Other', seq: 1 },
+  { field: 'department', lineType: 'department', pluginType: 'Department', componentType: 'Department', seq: 0 },
+  { field: 'premise', lineType: 'premise', pluginType: 'Premise', componentType: 'Premise', seq: 1 },
   { field: 'thoroughfare', lineType: 'thoroughfare', pluginType: 'Thoroughfare', componentType: 'Thoroughfare', seq: 2 },
-  { field: 'postalCodeOrTown', lineType: 'postalcodeortown', pluginType: 'PostalCodeOrTown', componentType: 'Other', seq: 3 },
+  { field: 'postalCodeOrTown', lineType: 'postalcodeortown', pluginType: 'PostalCodeOrTown', componentType: 'PostalCodeOrTown', seq: 3 },
   { field: 'locality', lineType: 'locality', pluginType: 'Locality', componentType: 'Locality', seq: 4 },
   { field: 'administrativeArea', lineType: 'administrativearea', pluginType: 'AdministrativeArea', componentType: 'AdministrativeArea', seq: 5 },
   { field: 'postalCode', lineType: 'postalcode', pluginType: 'PostalCode', componentType: 'PostalCode', seq: 6 },
-  { field: 'postBox', lineType: 'postbox', pluginType: 'PostBox', componentType: 'Other', seq: 7 },
-  { field: 'postOffice', lineType: 'postoffice', pluginType: 'PostOffice', componentType: 'Other', seq: 8 },
-  { field: 'country', lineType: 'country', pluginType: 'Country', componentType: 'CountryCode', seq: 9 },
+  { field: 'postBox', lineType: 'postbox', pluginType: 'PostBox', componentType: 'PostBox', seq: 7 },
+  { field: 'postOffice', lineType: 'postoffice', pluginType: 'PostOffice', componentType: 'PostOffice', seq: 8 },
+  { field: 'country', lineType: 'country', pluginType: 'Country', componentType: 'Country', seq: 9 },
 ];
 
 const pluginFieldNames = new Set(ADDRESS_FIELD_MAPPINGS.map(({ field }) => field));
@@ -21,15 +26,61 @@ const pluginOnlyFieldNames = new Set([
   'lines',
 ]);
 
-const mappingForComponent = component => {
-  if (component.type === 'Other') {
-    return ADDRESS_FIELD_MAPPINGS.find(mapping => (
-      mapping.componentType === 'Other' && mapping.seq === component.seq
-    ));
-  }
-
-  return ADDRESS_FIELD_MAPPINGS.find(mapping => mapping.componentType === component.type);
+// Earlier builds of this UI wrote department, premise, postal code or town,
+// post box and post office as Other, identified by seq alone, at fixed
+// positions. Directory migration 031 converts addresses laid out that way, but
+// one saved by an earlier build after the migration ran is still in the old
+// form. Only an address whose every component sits at its earlier UI position
+// is read that way: other writers numbered Other lines differently, and those
+// lines stay unrecognised. Saving such an address writes the named types.
+const LEGACY_OTHER_SEQS = new Set([0, 1, 3, 7, 8]);
+const LEGACY_NAMED_SEQS = {
+  Thoroughfare: 2,
+  Locality: 4,
+  AdministrativeArea: 5,
+  PostalCode: 6,
+  CountryCode: 9,
 };
+
+const followsLegacyUiLayout = components => (
+  components.length > 0 && components.every(component => (
+    component.type === 'Other'
+      ? LEGACY_OTHER_SEQS.has(component.seq)
+      : LEGACY_NAMED_SEQS[component.type] === component.seq
+  ))
+);
+
+// Returns the field mapping for each component of an address. Other,
+// CountryCode and unknown types have no mapping; they are displayed after the
+// plugin fields and kept unchanged on save.
+const componentMapper = (components = []) => {
+  const legacyLayout = followsLegacyUiLayout(components);
+
+  return component => {
+    if (component.type === 'Other') {
+      return legacyLayout
+        ? ADDRESS_FIELD_MAPPINGS.find(mapping => mapping.seq === component.seq)
+        : undefined;
+    }
+
+    return ADDRESS_FIELD_MAPPINGS.find(mapping => mapping.componentType === component.type);
+  };
+};
+
+const COUNTRY_MAPPING = ADDRESS_FIELD_MAPPINGS.find(({ field }) => field === 'country');
+
+const hasCountryName = components => (
+  components.some(component => component.type === 'Country' && component.value)
+);
+
+// An address with a CountryCode but no Country name shows the code in the
+// country field, so the field is not empty. Saving that value unchanged does
+// not write it again as a Country name.
+const countryCodeAsCountry = components => (
+  hasCountryName(components)
+    ? undefined
+    : components.find(component => component.type === 'CountryCode' && component.value)?.value
+);
 
 const apiCountryCode = address => (
   (address.addressComponents || []).find(component => component.type === 'CountryCode')?.value
@@ -43,10 +94,10 @@ const pluginCountryCode = (address, addressPlugin) => {
   return supportedCountries[0] || countryCode;
 };
 
-export const apiAddressToPluginAddress = (address = {}, addressPlugin) => ({
-  addressLabel: address.type,
-  countryCode: pluginCountryCode(address, addressPlugin),
-  lines: (address.addressComponents || []).map(component => {
+export const apiAddressToPluginAddress = (address = {}, addressPlugin) => {
+  const components = address.addressComponents || [];
+  const mappingForComponent = componentMapper(components);
+  const lines = components.map(component => {
     const mapping = mappingForComponent(component);
 
     if (!mapping) return null;
@@ -55,8 +106,19 @@ export const apiAddressToPluginAddress = (address = {}, addressPlugin) => ({
       type: { value: mapping.lineType },
       value: component.value,
     };
-  }).filter(Boolean),
-});
+  }).filter(Boolean);
+  const countryCode = countryCodeAsCountry(components);
+
+  if (countryCode) {
+    lines.push({ type: { value: COUNTRY_MAPPING.lineType }, value: countryCode });
+  }
+
+  return {
+    addressLabel: address.type,
+    countryCode: pluginCountryCode(address, addressPlugin),
+    lines,
+  };
+};
 
 export const apiAddressToFormAddress = (address = {}, addressPlugin) => ({
   ...address,
@@ -83,8 +145,11 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
     countryCode: pluginCountryCode(address, addressPlugin),
   });
 
+  const components = address.addressComponents || [];
+  const mappingForComponent = componentMapper(components);
+  const countryCode = countryCodeAsCountry(components);
   const seenFields = new Set();
-  const preservedComponents = (address.addressComponents || []).filter(component => {
+  const preservedComponents = components.filter(component => {
     const mapping = mappingForComponent(component);
 
     if (
@@ -105,6 +170,9 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
       ));
 
       if (!mapping) return null;
+      if (mapping === COUNTRY_MAPPING && countryCode && line.value.trim() === countryCode.trim()) {
+        return null;
+      }
 
       return {
         seq: mapping.seq,
@@ -125,10 +193,19 @@ export const pluginAddressesToApiAddresses = (addresses, addressPlugin) => (
   addresses?.map(address => pluginAddressToApiAddress(address, addressPlugin))
 );
 
-export const apiAddressToDisplayComponents = (address = {}, fieldOrder = {}) => (
-  (address.addressComponents || [])
+// A CountryCode is shown in the country position when the address has no
+// Country name, and left out when it has one.
+export const apiAddressToDisplayComponents = (address = {}, fieldOrder = {}) => {
+  const components = address.addressComponents || [];
+  const mappingForComponent = componentMapper(components);
+  const countryName = hasCountryName(components);
+
+  return components
+    .filter(component => !(countryName && component.type === 'CountryCode'))
     .map((component, index) => {
-      const mapping = mappingForComponent(component);
+      const mapping = component.type === 'CountryCode'
+        ? COUNTRY_MAPPING
+        : mappingForComponent(component);
       const pluginOrder = mapping && fieldOrder[mapping.pluginType];
 
       return {
@@ -152,7 +229,7 @@ export const apiAddressToDisplayComponents = (address = {}, fieldOrder = {}) => 
 
       return sequenceDifference || left.index - right.index;
     })
-    .map(({ component }) => component)
-);
+    .map(({ component }) => component);
+};
 
 export { ADDRESS_FIELD_MAPPINGS };
