@@ -28,7 +28,7 @@ const pluginOnlyFieldNames = new Set([
 
 // Earlier builds of this UI wrote department, premise, postal code or town,
 // post box and post office as Other, identified by seq alone, at fixed
-// positions. Directory migration 031 converts addresses laid out that way, but
+// positions. Directory migration 032 converts addresses laid out that way, but
 // one saved by an earlier build after the migration ran is still in the old
 // form. Only an address whose every component sits at its earlier UI position
 // is read that way: other writers numbered Other lines differently, and those
