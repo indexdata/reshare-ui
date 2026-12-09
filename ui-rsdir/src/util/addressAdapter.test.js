@@ -115,7 +115,7 @@ describe('addressAdapter', () => {
     }, addressPluginGeneric);
 
     expect(apiAddress.addressComponents).toEqual([
-      { seq: 2, type: 'Thoroughfare', value: 'Updated street' },
+      { seq: 4, type: 'Thoroughfare', value: 'Updated street' },
       { seq: 5, type: 'Thoroughfare', value: 'Second street' },
       { seq: 20, type: 'Other', value: 'Unmapped value' },
     ]);
@@ -297,7 +297,29 @@ describe('addressAdapter', () => {
       expect(formAddress.department).toBeUndefined();
       expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
         { seq: 0, type: 'Other', value: 'Mann Library' },
-        { seq: 2, type: 'Thoroughfare', value: '237 Mann Dr' },
+        { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
+      ]);
+    });
+
+    it('keeps an address that is not in the earlier layout out of it across saves and reloads', () => {
+      let address = {
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'Mann Library' },
+          { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
+        ],
+      };
+
+      for (let round = 0; round < 2; round += 1) {
+        const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
+
+        expect(formAddress.department).toBeUndefined();
+        address = pluginAddressToApiAddress(formAddress, addressPluginGeneric);
+      }
+
+      expect(address.addressComponents).toEqual([
+        { seq: 0, type: 'Other', value: 'Mann Library' },
+        { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
       ]);
     });
   });
@@ -319,7 +341,7 @@ describe('addressAdapter', () => {
       const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
 
       expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
-        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
         { seq: 5, type: 'CountryCode', value: 'US' },
       ]);
     });
@@ -331,7 +353,7 @@ describe('addressAdapter', () => {
       };
 
       expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
-        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
         { seq: 5, type: 'CountryCode', value: 'US' },
         { seq: 9, type: 'Country', value: 'United States' },
       ]);

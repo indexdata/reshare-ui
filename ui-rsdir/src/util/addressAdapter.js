@@ -1,6 +1,7 @@
 // Each plugin field maps to its own Directory component type, which alone
-// identifies the field. seq is written only to order components; it follows
-// the generic plugin's field order. CountryCode (an ISO 3166-1 alpha-2 code)
+// identifies the field. seq only orders components: a field keeps the seq of
+// the component it replaces, and a new field gets the generic plugin's
+// position from this table. CountryCode (an ISO 3166-1 alpha-2 code)
 // is not a plugin field: it is kept unchanged on save and selects the plugin's
 // country, while the free-text country field maps to Country.
 const ADDRESS_FIELD_MAPPINGS = [
@@ -148,17 +149,21 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
   const components = address.addressComponents || [];
   const mappingForComponent = componentMapper(components);
   const countryCode = countryCodeAsCountry(components);
-  const seenFields = new Set();
+  // The seq of the component each plugin field replaces. Keeping it, rather
+  // than moving the field to its table position, stops a save from laying out
+  // an address as earlier builds did when it was not, which would make the
+  // next load read its Other components by seq.
+  const fieldSeqs = new Map();
   const preservedComponents = components.filter(component => {
     const mapping = mappingForComponent(component);
 
     if (
       !mapping ||
       !Number.isFinite(addressPlugin.fieldOrder[mapping.pluginType]) ||
-      seenFields.has(mapping.field)
+      fieldSeqs.has(mapping.field)
     ) return true;
 
-    seenFields.add(mapping.field);
+    fieldSeqs.set(mapping.field, component.seq);
     return false;
   });
 
@@ -175,7 +180,7 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
       }
 
       return {
-        seq: mapping.seq,
+        seq: fieldSeqs.get(mapping.field) ?? mapping.seq,
         type: mapping.componentType,
         value: line.value,
       };
