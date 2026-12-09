@@ -36,13 +36,19 @@ const createAddress = () => ({
 
 const AddressCard = ({ addressPlugin, fields, index, name }) => {
   const AddressFields = addressPlugin.addressFields;
+  const { input: countryCodeInput } = useField(`${name}.countryCode`, {
+    subscription: { value: true },
+  });
   const { input: countryInput } = useField(`${name}.country`, {
     subscription: { value: true },
   });
   const supportedCountries = addressPlugin.listOfSupportedCountries || [];
-  const country = supportedCountries.includes(countryInput.value)
-    ? countryInput.value
-    : supportedCountries[0];
+  // The country field holds a free-text name, so the plugin country comes
+  // from the stored CountryCode first. The country field still selects it
+  // when it holds a supported code, as on a new address with no CountryCode.
+  const country = [countryCodeInput.value, countryInput.value]
+    .find(value => supportedCountries.includes(value))
+    ?? supportedCountries[0];
 
   return (
     <Card
