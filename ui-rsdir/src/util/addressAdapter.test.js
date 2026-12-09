@@ -283,6 +283,54 @@ describe('addressAdapter', () => {
       ]);
     });
 
+    it('saves earlier-layout fields the plugin does not show under their named types', () => {
+      const address = {
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'ILL Office' },
+          { seq: 0, type: 'Other', value: 'Second department' },
+          { seq: 1, type: 'Other', value: 'Bodleian' },
+          { seq: 2, type: 'Thoroughfare', value: 'Broad Street' },
+          { seq: 3, type: 'Other', value: 'Oxford' },
+          { seq: 7, type: 'Other', value: 'PO Box 1' },
+        ],
+      };
+
+      const saved = pluginAddressToApiAddress({
+        ...apiAddressToFormAddress(address, addressPluginBritishIsles),
+        country: 'United Kingdom',
+      }, addressPluginBritishIsles);
+
+      expect(saved.addressComponents).toEqual([
+        { seq: 0, type: 'Department', value: 'ILL Office' },
+        { seq: 0, type: 'Department', value: 'Second department' },
+        { seq: 1, type: 'Premise', value: 'Bodleian' },
+        { seq: 2, type: 'Thoroughfare', value: 'Broad Street' },
+        { seq: 3, type: 'PostalCodeOrTown', value: 'Oxford' },
+        { seq: 7, type: 'PostBox', value: 'PO Box 1' },
+        { seq: 9, type: 'Country', value: 'United Kingdom' },
+      ]);
+      expect(apiAddressToFormAddress(saved, addressPluginGeneric)).toEqual(expect.objectContaining({
+        department: 'ILL Office',
+        premise: 'Bodleian',
+        postalCodeOrTown: 'Oxford',
+        postBox: 'PO Box 1',
+        country: 'United Kingdom',
+      }));
+    });
+
+    it('keeps an Other the plugin does not show unchanged outside the earlier layout', () => {
+      const saved = pluginAddressToApiAddress(apiAddressToFormAddress({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'Mann Library' },
+          { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
+        ],
+      }, addressPluginBritishIsles), addressPluginBritishIsles);
+
+      expect(saved.addressComponents).toContainEqual({ seq: 0, type: 'Other', value: 'Mann Library' });
+    });
+
     it('does not read Other by seq when any component is elsewhere', () => {
       const address = {
         type: 'Shipping',

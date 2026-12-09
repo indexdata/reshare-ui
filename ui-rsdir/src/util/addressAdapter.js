@@ -154,17 +154,22 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
   // an address as earlier builds did when it was not, which would make the
   // next load read its Other components by seq.
   const fieldSeqs = new Map();
-  const preservedComponents = components.filter(component => {
+  const preservedComponents = components.flatMap(component => {
     const mapping = mappingForComponent(component);
 
+    if (!mapping) return [component];
     if (
-      !mapping ||
       !Number.isFinite(addressPlugin.fieldOrder[mapping.pluginType]) ||
       fieldSeqs.has(mapping.field)
-    ) return true;
+    ) {
+      // A field the plugin does not show, or a repeat, is kept. An Other read
+      // by its earlier-layout seq is kept under its named type, so the saved
+      // address no longer depends on that layout to be read correctly.
+      return [component.type === 'Other' ? { ...component, type: mapping.componentType } : component];
+    }
 
     fieldSeqs.set(mapping.field, component.seq);
-    return false;
+    return [];
   });
 
   const pluginComponents = (pluginAddress.lines || [])
