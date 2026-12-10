@@ -2,6 +2,7 @@ import addressPluginGeneric from '@k-int/address-plugin-generic';
 import addressPluginBritishIsles from '@k-int/address-plugin-british-isles';
 import addressPluginNorthAmerica from '@k-int/address-plugin-north-america';
 import {
+  selectPluginCountry,
   apiAddressToFormAddress,
   apiAddressToDisplayComponents,
   apiAddressToPluginAddress,
@@ -355,6 +356,39 @@ describe('addressAdapter', () => {
       expect(saved.addressComponents).toContainEqual({ seq: 0, type: 'Other', value: 'Mann Library' });
     });
 
+    it('saves an earlier-layout CountryCode holding a name as Country', () => {
+      const address = {
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+          { seq: 9, type: 'CountryCode', value: 'Denmark' },
+        ],
+      };
+      const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
+
+      expect(formAddress.country).toBe('Denmark');
+      expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+        { seq: 9, type: 'Country', value: 'Denmark' },
+      ]);
+    });
+
+    it('upper-cases an earlier-layout two-letter CountryCode on save', () => {
+      const address = {
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+          { seq: 9, type: 'CountryCode', value: ' dk ' },
+        ],
+      };
+
+      expect(pluginAddressToApiAddress(apiAddressToFormAddress(address, addressPluginGeneric), addressPluginGeneric)
+        .addressComponents).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+        { seq: 9, type: 'CountryCode', value: 'DK' },
+      ]);
+    });
+
     it('does not read Other by seq when any component is elsewhere', () => {
       const address = {
         type: 'Shipping',
@@ -461,6 +495,162 @@ describe('addressAdapter', () => {
       '123 Main Street',
       'United States',
     ]);
+  });
+
+  describe('editing the country code through the country field', () => {
+    const saveWithCountry = (address, country, plugin = addressPluginNorthAmerica) => (
+      pluginAddressToApiAddress({ ...apiAddressToFormAddress(address, plugin), country }, plugin)
+        .addressComponents
+    );
+
+    it('replaces a stored code with a different supported code typed in', () => {
+      expect(saveWithCountry({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 2, type: 'Thoroughfare', value: '24 Sussex Drive' },
+          { seq: 9, type: 'CountryCode', value: 'US' },
+        ],
+      }, 'CA')).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: '24 Sussex Drive' },
+        { seq: 9, type: 'CountryCode', value: 'CA' },
+      ]);
+    });
+
+    it('replaces a country name and its code with a supported code typed in', () => {
+      expect(saveWithCountry({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+          { seq: 9, type: 'Country', value: 'Canada' },
+          { seq: 10, type: 'CountryCode', value: 'CA' },
+        ],
+      }, 'US')).toEqual([
+        { seq: 2, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 10, type: 'CountryCode', value: 'US' },
+      ]);
+    });
+
+    it('saves a supported code typed in any case as an upper-case CountryCode', () => {
+      expect(saveWithCountry({ type: 'Shipping', addressComponents: [] }, ' ca ')).toEqual([
+        { seq: 9, type: 'CountryCode', value: 'CA' },
+      ]);
+    });
+
+    it('saves a code the plugin does not support as a Country name', () => {
+      expect(saveWithCountry({ type: 'Shipping', addressComponents: [] }, 'generic', addressPluginGeneric)).toEqual([
+        { seq: 9, type: 'Country', value: 'generic' },
+      ]);
+    });
+
+    it('removes a stored code shown in the country field when the field is cleared', () => {
+      expect(saveWithCountry({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+          { seq: 5, type: 'CountryCode', value: 'US' },
+        ],
+      }, '', addressPluginGeneric)).toEqual([
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+      ]);
+    });
+
+    it('removes the name and the code when the country field is cleared', () => {
+      expect(saveWithCountry({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+          { seq: 9, type: 'Country', value: 'United States' },
+          { seq: 10, type: 'CountryCode', value: 'US' },
+        ],
+      }, '')).toEqual([
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+      ]);
+    });
+  });
+
+  describe('selecting the plugin country', () => {
+    const supportedCountries = addressPluginNorthAmerica.listOfSupportedCountries;
+
+    it('prefers a supported code in the country field, ignoring case and space', () => {
+      expect(selectPluginCountry([{ type: 'CountryCode', value: 'US' }], ' ca ', supportedCountries)).toBe('CA');
+    });
+
+    it('falls back to the stored code, ignoring case and space', () => {
+      expect(selectPluginCountry([{ type: 'CountryCode', value: ' ca ' }], 'Canada', supportedCountries)).toBe('CA');
+    });
+
+    it('falls back to the first supported country', () => {
+      expect(selectPluginCountry([], 'Canada', supportedCountries)).toBe('US');
+    });
+  });
+
+  it('shows a stored code in place of a blank Country name and does not save it as a name', () => {
+    const address = {
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+        { seq: 9, type: 'Country', value: '' },
+        { seq: 10, type: 'CountryCode', value: 'US' },
+      ],
+    };
+    const formAddress = apiAddressToFormAddress(address, addressPluginGeneric);
+
+    expect(formAddress.country).toBe('US');
+    expect(pluginAddressToApiAddress(formAddress, addressPluginGeneric).addressComponents).toEqual([
+      { seq: 1, type: 'Thoroughfare', value: '123 Main Street' },
+      { seq: 10, type: 'CountryCode', value: 'US' },
+    ]);
+  });
+
+  describe('a Premise the North America plugin shows only beside a Thoroughfare', () => {
+    const premiseOnly = {
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 1, type: 'Premise', value: 'Mann Library' },
+        { seq: 4, type: 'Locality', value: 'Ithaca' },
+      ],
+    };
+
+    it('keeps a premise-only address\'s Premise when saved unchanged', () => {
+      const formAddress = apiAddressToFormAddress(premiseOnly, addressPluginNorthAmerica);
+
+      expect(formAddress.addressLineOne).toBeUndefined();
+      expect(pluginAddressToApiAddress(formAddress, addressPluginNorthAmerica).addressComponents).toEqual([
+        { seq: 1, type: 'Premise', value: 'Mann Library' },
+        { seq: 4, type: 'Locality', value: 'Ithaca' },
+      ]);
+    });
+
+    it('keeps a premise-only address\'s Premise when a street is entered', () => {
+      const formAddress = {
+        ...apiAddressToFormAddress(premiseOnly, addressPluginNorthAmerica),
+        addressLineOne: '237 Mann Dr',
+      };
+
+      expect(pluginAddressToApiAddress(formAddress, addressPluginNorthAmerica).addressComponents).toEqual([
+        { seq: 1, type: 'Premise', value: 'Mann Library' },
+        { seq: 2, type: 'Thoroughfare', value: '237 Mann Dr' },
+        { seq: 4, type: 'Locality', value: 'Ithaca' },
+      ]);
+    });
+
+    it('edits a Premise shown beside a Thoroughfare', () => {
+      const formAddress = {
+        ...apiAddressToFormAddress({
+          type: 'Shipping',
+          addressComponents: [
+            { seq: 1, type: 'Premise', value: 'Mann Library' },
+            { seq: 2, type: 'Thoroughfare', value: '237 Mann Dr' },
+          ],
+        }, addressPluginNorthAmerica),
+        addressLineOne: 'Olin Library',
+      };
+
+      expect(pluginAddressToApiAddress(formAddress, addressPluginNorthAmerica).addressComponents).toEqual([
+        { seq: 1, type: 'Premise', value: 'Olin Library' },
+        { seq: 2, type: 'Thoroughfare', value: '237 Mann Dr' },
+      ]);
+    });
   });
 
   it('formats an address with no components as an empty list', () => {

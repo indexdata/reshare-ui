@@ -100,6 +100,21 @@ describe('AddressesField', () => {
     expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
   });
 
+  it('switches from a stored CountryCode to a supported code typed into the country field', () => {
+    loadAddresses([{
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 2, type: 'Thoroughfare', value: '24 Sussex Drive' },
+        { seq: 9, type: 'CountryCode', value: 'US' },
+      ],
+    }]);
+
+    expect(screen.getByRole('textbox', { name: /State/ })).toBeInTheDocument();
+
+    changeCountry('ca');
+    expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
+  });
+
   it('falls back to the first supported country when neither value is a supported code', () => {
     loadAddresses([{
       type: 'Shipping',
