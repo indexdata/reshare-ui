@@ -12,6 +12,7 @@ import {
   Select,
   TextField,
 } from '@folio/stripes/components';
+import { selectPluginCountry } from '../util/addressAdapter';
 import { required } from '../util/validators';
 
 const ADDRESS_TYPE_OPTIONS = [
@@ -36,13 +37,19 @@ const createAddress = () => ({
 
 const AddressCard = ({ addressPlugin, fields, index, name }) => {
   const AddressFields = addressPlugin.addressFields;
+  const { input: componentsInput } = useField(`${name}.addressComponents`, {
+    subscription: { value: true },
+  });
   const { input: countryInput } = useField(`${name}.country`, {
     subscription: { value: true },
   });
-  const supportedCountries = addressPlugin.listOfSupportedCountries || [];
-  const country = supportedCountries.includes(countryInput.value)
-    ? countryInput.value
-    : supportedCountries[0];
+  // The form's countryCode is not used: the adapter fills it with the
+  // plugin's default country when the address has no CountryCode.
+  const country = selectPluginCountry(
+    componentsInput.value || [],
+    countryInput.value,
+    addressPlugin.listOfSupportedCountries || [],
+  );
 
   return (
     <Card
