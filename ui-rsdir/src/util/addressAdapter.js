@@ -51,6 +51,25 @@ const followsLegacyUiLayout = components => (
   ))
 );
 
+// Saved components never follow the earlier layout while holding an Other:
+// such an Other was not read by seq (an earlier-layout address has every
+// recognized Other saved under its named type), so moving it past the
+// reserved seqs keeps the next load from reading it as a field. This happens
+// when a save drops the components that kept the address out of the layout,
+// such as a cleared street. Every moved Other shifts by the same amount, so
+// their order is kept, and Other is shown after the plugin fields anyway.
+const LEGACY_SEQ_OFFSET = 10;
+
+const leaveLegacyUiLayout = components => (
+  followsLegacyUiLayout(components) && components.some(component => component.type === 'Other')
+    ? components.map(component => (
+      component.type === 'Other'
+        ? { ...component, seq: component.seq + LEGACY_SEQ_OFFSET }
+        : component
+    ))
+    : components
+);
+
 // Returns the field mapping for each component of an address. Other,
 // CountryCode and unknown types have no mapping; they are displayed after the
 // plugin fields and kept unchanged on save.
@@ -195,7 +214,7 @@ export const pluginAddressToApiAddress = (address = {}, addressPlugin) => {
 
   return {
     ...addressProperties,
-    addressComponents: [...pluginComponents, ...preservedComponents]
+    addressComponents: leaveLegacyUiLayout([...pluginComponents, ...preservedComponents])
       .sort((left, right) => left.seq - right.seq),
   };
 };

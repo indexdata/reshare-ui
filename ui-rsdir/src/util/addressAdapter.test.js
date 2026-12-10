@@ -319,6 +319,30 @@ describe('addressAdapter', () => {
       }));
     });
 
+    it('keeps an address out of the earlier layout when a save clears the component that kept it out', () => {
+      const formAddress = apiAddressToFormAddress({
+        type: 'Shipping',
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'Mann Library' },
+          { seq: 1, type: 'Thoroughfare', value: '237 Mann Dr' },
+        ],
+      }, addressPluginGeneric);
+
+      let address = pluginAddressToApiAddress({ ...formAddress, thoroughfare: '' }, addressPluginGeneric);
+
+      expect(address.addressComponents).toEqual([
+        { seq: 10, type: 'Other', value: 'Mann Library' },
+      ]);
+
+      const reloaded = apiAddressToFormAddress(address, addressPluginGeneric);
+
+      expect(reloaded.department).toBeUndefined();
+      address = pluginAddressToApiAddress(reloaded, addressPluginGeneric);
+      expect(address.addressComponents).toEqual([
+        { seq: 10, type: 'Other', value: 'Mann Library' },
+      ]);
+    });
+
     it('keeps an Other the plugin does not show unchanged outside the earlier layout', () => {
       const saved = pluginAddressToApiAddress(apiAddressToFormAddress({
         type: 'Shipping',
