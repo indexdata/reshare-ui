@@ -141,11 +141,14 @@ describe('PatronRequestsRoute', () => {
     expect(r.queryByText('pr-1')).not.toBeInTheDocument();
   });
 
-  it('shows the item barcode of a lone item on the lending side', async () => {
+  it('shows the item barcode and locations of a lone item on the lending side', async () => {
     mockOkapi.setResponses({
       ...responses,
       'broker/patron_requests': {
-        items: [{ ...requestRow, items: [{ id: 'item-1', barcode: '30001000123456' }] }],
+        items: [{
+          ...requestRow,
+          items: [{ id: 'item-1', barcode: '30001000123456', location: 'NORTHTOWN', shelvingLocation: 'AV' }],
+        }],
         about: { count: 1 },
       },
     });
@@ -153,6 +156,8 @@ describe('PatronRequestsRoute', () => {
     const hrid = await screen.findByText('REQ-101');
     const r = within(hrid.closest('[role="row"], tr'));
     expect(r.getByText('30001000123456')).toBeInTheDocument();
+    expect(r.getByText('NORTHTOWN')).toBeInTheDocument();
+    expect(r.getByText('AV')).toBeInTheDocument();
     // Supply has no pickup location column, so nothing looks up our branches.
     expect(mockOkapi.calledUrls().some(url => url.startsWith('directory/'))).toBe(false);
   });

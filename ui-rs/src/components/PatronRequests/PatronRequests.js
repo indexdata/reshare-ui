@@ -300,6 +300,8 @@ const PatronRequests = ({
                         }
                         return a.items?.[0]?.[itemBarcodeField] ?? null;
                       },
+                      pickLocation: a => a.items?.[0]?.location ?? null,
+                      pickShelvingLocation: a => a.items?.[0]?.shelvingLocation ?? null,
                       serviceType: a => {
                         const serviceType = a.illRequest?.serviceInfo?.serviceType;
                         return serviceType
