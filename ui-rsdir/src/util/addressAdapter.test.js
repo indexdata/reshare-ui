@@ -389,6 +389,22 @@ describe('addressAdapter', () => {
       ]);
     });
 
+    it('displays an earlier-layout CountryCode holding a name as the country', () => {
+      const displayed = apiAddressToDisplayComponents({
+        addressComponents: [
+          { seq: 0, type: 'Other', value: 'ILL Office' },
+          { seq: 2, type: 'Thoroughfare', value: 'Njalsgade 76' },
+          { seq: 9, type: 'CountryCode', value: 'Denmark' },
+        ],
+      }, addressPluginGeneric.fieldOrder);
+
+      expect(displayed.map(component => component.value)).toEqual([
+        'ILL Office',
+        'Njalsgade 76',
+        'Denmark',
+      ]);
+    });
+
     it('does not read Other by seq when any component is elsewhere', () => {
       const address = {
         type: 'Shipping',

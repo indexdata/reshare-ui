@@ -320,14 +320,19 @@ export const pluginAddressesToApiAddresses = (addresses, addressPlugin) => (
 );
 
 // A CountryCode is shown in the country position when the address has no
-// Country name, and left out when it has one.
+// Country name, and left out when it has one, unless it is that name: an
+// earlier-layout CountryCode holding a name.
 export const apiAddressToDisplayComponents = (address = {}, fieldOrder = {}) => {
   const components = address.addressComponents || [];
   const mappingForComponent = componentMapper(components);
   const countryName = hasCountryName(components, mappingForComponent);
 
   return components
-    .filter(component => !(countryName && component.type === 'CountryCode'))
+    .filter(component => !(
+      countryName
+      && component.type === 'CountryCode'
+      && mappingForComponent(component) !== COUNTRY_MAPPING
+    ))
     .map((component, index) => {
       const mapping = component.type === 'CountryCode'
         ? COUNTRY_MAPPING
