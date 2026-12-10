@@ -83,7 +83,8 @@ const countryCodeAsCountry = components => (
     : components.find(component => component.type === 'CountryCode' && component.value)?.value
 );
 
-const apiCountryCode = address => (
+// The value of an address's CountryCode component, if it has one.
+export const apiCountryCode = address => (
   (address.addressComponents || []).find(component => component.type === 'CountryCode')?.value
 );
 

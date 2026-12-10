@@ -48,33 +48,63 @@ const renderAddresses = addresses => render(
   </IntlProvider>
 );
 
+const loadAddresses = addresses => renderAddresses(
+  apiAddressesToFormAddresses(addresses, addressPluginNorthAmerica)
+);
+
+const changeCountry = value => fireEvent.change(
+  screen.getByRole('textbox', { name: /Country/ }),
+  { target: { value } }
+);
+
 describe('AddressesField', () => {
   it('selects the plugin country from the stored CountryCode when the country field holds a name', () => {
-    renderAddresses(apiAddressesToFormAddresses([{
+    loadAddresses([{
       type: 'Shipping',
       addressComponents: [
         { seq: 2, type: 'Thoroughfare', value: '24 Sussex Drive' },
         { seq: 9, type: 'Country', value: 'Canada' },
         { seq: 10, type: 'CountryCode', value: 'CA' },
       ],
-    }], addressPluginNorthAmerica));
+    }]);
 
     expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /State/ })).not.toBeInTheDocument();
   });
 
-  it('selects the plugin country from a supported code typed into the country field', () => {
+  it('selects the plugin country from a supported code in the country field when there is no CountryCode', () => {
+    loadAddresses([{
+      type: 'Shipping',
+      addressComponents: [
+        { seq: 2, type: 'Thoroughfare', value: '24 Sussex Drive' },
+        { seq: 9, type: 'Country', value: 'CA' },
+      ],
+    }]);
+
+    expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
+
+    changeCountry('US');
+    expect(screen.getByRole('textbox', { name: /State/ })).toBeInTheDocument();
+
+    changeCountry('CA');
+    expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
+  });
+
+  it('selects the plugin country from a supported code typed into a new address', () => {
     renderAddresses([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add address' }));
     expect(screen.getByRole('textbox', { name: /State/ })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: /Country/ }), { target: { value: 'CA' } });
+    changeCountry('CA');
     expect(screen.getByRole('textbox', { name: /Province/ })).toBeInTheDocument();
   });
 
   it('falls back to the first supported country when neither value is a supported code', () => {
-    renderAddresses([{ type: 'Shipping', addressComponents: [], country: 'Canada' }]);
+    loadAddresses([{
+      type: 'Shipping',
+      addressComponents: [{ seq: 9, type: 'Country', value: 'Canada' }],
+    }]);
 
     expect(screen.getByRole('textbox', { name: /State/ })).toBeInTheDocument();
   });
