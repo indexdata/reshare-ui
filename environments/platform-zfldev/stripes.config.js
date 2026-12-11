@@ -24,6 +24,7 @@ module.exports = {
     '@folio/tenant-settings': {},
     '@projectreshare/request': {},
     '@projectreshare/rs': {},
+    '@projectreshare/rsdir': {},
     '@projectreshare/supply': {},
   },
   branding: {

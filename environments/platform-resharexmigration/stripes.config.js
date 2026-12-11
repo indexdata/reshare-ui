@@ -26,6 +26,7 @@ module.exports = {
     '@projectreshare/rs': {},
     "@projectreshare/rsdir": {},
     '@projectreshare/supply': {},
+    "@projectreshare/update": {}
   },
   branding: {
     style: {},
