@@ -39,6 +39,7 @@ module.exports = {
     "@projectreshare/rsdir": {},
     "@projectreshare/request": {},
     "@projectreshare/supply": {},
+    '@projectreshare/plugin-rs-siquery-vufind': {},
     "@projectreshare/update": {}
   },
   branding: {

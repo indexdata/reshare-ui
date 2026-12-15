@@ -3322,6 +3322,12 @@
   resolved "https://registry.yarnpkg.com/@polka/url/-/url-1.0.0-next.29.tgz#5a40109a1ab5f84d6fd8fc928b19f367cbe7e7b1"
   integrity sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==
 
+"@projectreshare/plugin-rs-siquery-vufind@file:../../ui-plugin-rs-siquery-vufind":
+  version "3.0.0"
+  dependencies:
+    "@projectreshare/stripes-reshare" "~3.0.0"
+    ky "^0.23.0"
+
 "@projectreshare/request@file:../../ui-request":
   version "2.0.0"
 

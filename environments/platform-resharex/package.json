@@ -88,6 +88,7 @@
     "@projectreshare/rsdir": "file:../../ui-rsdir",
     "@projectreshare/request": "file:../../ui-request",
     "@projectreshare/supply": "file:../../ui-supply",
+    "@projectreshare/plugin-rs-siquery-vufind": "file:../../ui-plugin-rs-siquery-vufind",
     "@projectreshare/update": "file:../../ui-update",
     "final-form": "^4.20.7",
     "final-form-arrays": "^3.0.2",
