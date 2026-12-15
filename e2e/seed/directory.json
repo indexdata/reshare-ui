@@ -12,7 +12,6 @@
       "email": null,
       "fromEmail": null,
       "tenant": null,
-      "vendor": null,
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": null,
@@ -23,7 +22,6 @@
           "symbol": "US-E2E"
         }
       ],
-      "endpoints": [],
       "addresses": [],
       "closures": [],
       "lmsConfig": null,
@@ -45,7 +43,6 @@
       "email": "test@example.com",
       "fromEmail": "from@example.com",
       "tenant": "test1",
-      "vendor": "CrossLink",
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": "TEST1",
@@ -56,7 +53,6 @@
           "symbol": "US-TEST1"
         }
       ],
-      "endpoints": [],
       "addresses": [],
       "closures": [],
       "lmsConfig": {
@@ -83,7 +79,20 @@
         "patronProfiles": null
       },
       "catalogConfig": null,
-      "illConfig": null,
+      "illConfig": {
+        "iso18626Url": null,
+        "iso18626Vendor": "CrossLink",
+        "lendersOfLastResort": null,
+        "isPickupLocation": null,
+        "includeRequestingAgencyInfo": null,
+        "includeSupplierInfo": null,
+        "includeReturnInfo": null,
+        "includeVendorNote": null,
+        "useOfferedCosts": null,
+        "noteFieldSeparator": null,
+        "supplierPatronPattern": null,
+        "duplicateCheckWindowHours": null
+      },
       "holdingsPolicy": null
     }
   },
@@ -100,7 +109,6 @@
       "email": "test@example.com",
       "fromEmail": "from@example.com",
       "tenant": "test2",
-      "vendor": "CrossLink",
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": "TEST2",
@@ -111,7 +119,6 @@
           "symbol": "US-TEST2"
         }
       ],
-      "endpoints": [],
       "addresses": [],
       "closures": [],
       "lmsConfig": {
@@ -138,7 +145,20 @@
         "patronProfiles": null
       },
       "catalogConfig": null,
-      "illConfig": null,
+      "illConfig": {
+        "iso18626Url": null,
+        "iso18626Vendor": "CrossLink",
+        "lendersOfLastResort": null,
+        "isPickupLocation": null,
+        "includeRequestingAgencyInfo": null,
+        "includeSupplierInfo": null,
+        "includeReturnInfo": null,
+        "includeVendorNote": null,
+        "useOfferedCosts": null,
+        "noteFieldSeparator": null,
+        "supplierPatronPattern": null,
+        "duplicateCheckWindowHours": null
+      },
       "holdingsPolicy": null
     }
   },
@@ -155,7 +175,6 @@
       "email": "mock@example.com",
       "fromEmail": "from@example.com",
       "tenant": null,
-      "vendor": "ReShare",
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": "MOCK",
@@ -166,18 +185,24 @@
           "symbol": "US-MOCK"
         }
       ],
-      "endpoints": [
-        {
-          "name": "illmock ISO18626 service",
-          "type": "ISO18626",
-          "address": "http://illmock:8081/iso18626"
-        }
-      ],
       "addresses": [],
       "closures": [],
       "lmsConfig": null,
       "catalogConfig": null,
-      "illConfig": null,
+      "illConfig": {
+        "iso18626Url": "http://illmock:8081/iso18626",
+        "iso18626Vendor": "ReShare",
+        "lendersOfLastResort": null,
+        "isPickupLocation": null,
+        "includeRequestingAgencyInfo": null,
+        "includeSupplierInfo": null,
+        "includeReturnInfo": null,
+        "includeVendorNote": null,
+        "useOfferedCosts": null,
+        "noteFieldSeparator": null,
+        "supplierPatronPattern": null,
+        "duplicateCheckWindowHours": null
+      },
       "holdingsPolicy": null
     }
   },
@@ -194,7 +219,6 @@
       "email": null,
       "fromEmail": null,
       "tenant": "test1",
-      "vendor": null,
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": null,
@@ -205,7 +229,6 @@
           "symbol": "US-TEST1-MAIN"
         }
       ],
-      "endpoints": [],
       "addresses": [
         {
           "type": "Shipping",
@@ -293,7 +316,6 @@
       "email": null,
       "fromEmail": null,
       "tenant": "test1",
-      "vendor": null,
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": null,
@@ -304,7 +326,6 @@
           "symbol": "US-TEST1-SCI"
         }
       ],
-      "endpoints": [],
       "addresses": [
         {
           "type": "Shipping",
@@ -392,7 +413,6 @@
       "email": null,
       "fromEmail": null,
       "tenant": "test1",
-      "vendor": null,
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": null,
@@ -403,7 +423,6 @@
           "symbol": "US-TEST1-ANNEX"
         }
       ],
-      "endpoints": [],
       "addresses": [
         {
           "type": "Shipping",
@@ -469,7 +488,6 @@
       "email": null,
       "fromEmail": null,
       "tenant": "test2",
-      "vendor": null,
       "phoneNumber": null,
       "lmsLocationCode": null,
       "hrid": null,
@@ -480,7 +498,6 @@
           "symbol": "US-TEST2-MAIN"
         }
       ],
-      "endpoints": [],
       "addresses": [
         {
           "type": "Shipping",
