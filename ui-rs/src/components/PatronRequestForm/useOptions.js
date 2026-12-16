@@ -31,6 +31,11 @@ const useOptions = () => {
   // Mirrors the broker's rule for an NCIP patron lookup; an unset lookupUserEnabled means on.
   const lmsConfig = institution?.lmsConfig;
   const patronLookup = !!lmsConfig?.address && lmsConfig.lookupUserEnabled !== false;
+  // Staff create requests for themselves; unset means Patron, as in the broker.
+  // Staff mode is for requesters without an NCIP patron lookup: under one the
+  // broker cannot validate a request without a patron, so the form keeps asking
+  // for the patron id.
+  const staffRequester = !patronLookup && institution?.illConfig?.requesterSource === 'Staff';
   const availableCopyrightTypes = institution?.illConfig?.availableCopyrightTypes;
   const configuredCopyrightTypes = useMemo(() => toCopyrightOptions(availableCopyrightTypes), [availableCopyrightTypes]);
   // An institution that has configured no copyright types gets the directory's defaults;
@@ -53,7 +58,7 @@ const useOptions = () => {
   const locations = pickupLocations.map(entry => ({ label: entry.name, value: entry.id }));
 
   return {
-    options: { copyrightTypes, defaultCopyrightCode, copyrightLoadError, publicationTypes, tiers, locations, patronLookup },
+    options: { copyrightTypes, defaultCopyrightCode, copyrightLoadError, publicationTypes, tiers, locations, patronLookup, staffRequester },
     isSuccess: isSettled && (openApiQuery.isSuccess || openApiQuery.isError),
   };
 };

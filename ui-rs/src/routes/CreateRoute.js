@@ -1,4 +1,5 @@
-import React, { useContext, useMemo } from 'react';
+import React, { useContext, useRef } from 'react';
+import omit from 'lodash/omit';
 import { Form } from 'react-final-form';
 import { useMutation, useQueryClient } from 'react-query';
 import { useHistory, useLocation } from 'react-router-dom';
@@ -8,6 +9,7 @@ import PatronRequestForm from '#/components/PatronRequestForm';
 import PatronRequestFormPane from '#/components/PatronRequestForm/PatronRequestFormPane';
 import submissionError from '#/components/PatronRequestForm/submissionError';
 import useOptions from '#/components/PatronRequestForm/useOptions';
+import useStaffRequester from '#/components/PatronRequestForm/useStaffRequester';
 import { formToBroker } from '#/components/PatronRequestForm/formMapping';
 
 const CreateRoute = ({ match }) => {
@@ -18,6 +20,7 @@ const CreateRoute = ({ match }) => {
   const okapiKy = useOkapiKy();
   const close = useCloseDirect();
   const { options, isSuccess: optionsLoaded } = useOptions();
+  const staff = useStaffRequester({ enabled: options.staffRequester });
 
   const creator = useMutation({
     mutationFn: (newRecord) => okapiKy
@@ -40,18 +43,34 @@ const CreateRoute = ({ match }) => {
 
   const prefillId = match.params?.prefillId;
   const onlyLocation = options.locations?.length === 1 ? options.locations[0].value : undefined;
-  // Keep initialValues stable so rerenders don't reinitialize the form
-  // and undo catalog prefill.
-  const initialValues = useMemo(() => ({
-    serviceInfo: { serviceType: 'Loan' },
-    ...(prefillId && { bibliographicInfo: { supplierUniqueRecordId: prefillId } }),
-    ...(onlyLocation && { requesterPickupLocationId: onlyLocation }),
-  }), [prefillId, onlyLocation]);
+  // Fix initialValues when the form first opens, waiting for the staff name so
+  // it is in them. Never change or unmount afterwards: a reinitialize keeps only
+  // dirty registered fields, so it would drop catalog prefill values that have no
+  // field (such as seriesTitle or undisplayed identifiers), and an unmount would
+  // drop the whole draft. A later Directory refresh (say, one that switches
+  // Staff mode or the pickup locations) therefore leaves the open draft alone.
+  const initialValues = useRef(null);
+  if (!initialValues.current && optionsLoaded && staff.isSettled) {
+    const { givenName, surname } = staff;
+    initialValues.current = {
+      serviceInfo: { serviceType: 'Loan' },
+      ...(prefillId && { bibliographicInfo: { supplierUniqueRecordId: prefillId } }),
+      ...(onlyLocation && { requesterPickupLocationId: onlyLocation }),
+      ...((givenName || surname) && { patronInfo: { givenName, surname } }),
+    };
+  }
+  if (!initialValues.current) return null;
 
-  if (!optionsLoaded) return null;
+  // Under an NCIP lookup the name and email fields are hidden but keep their
+  // values, e.g. a name entered before a directory refresh switched the lookup
+  // on; never send what the operator cannot see.
+  const visibleValues = values => (!options.patronLookup ? values : {
+    ...omit(values, 'patronEmail'),
+    ...(values.patronInfo && { patronInfo: omit(values.patronInfo, ['givenName', 'surname']) }),
+  });
 
   const submit = async submittedRecord => {
-    const newRecord = formToBroker(submittedRecord, { tiers: options.tiers });
+    const newRecord = formToBroker(visibleValues(submittedRecord), { tiers: options.tiers });
     try {
       await creator.mutateAsync(newRecord);
       return undefined;
@@ -61,7 +80,7 @@ const CreateRoute = ({ match }) => {
   };
 
   return (
-    <Form onSubmit={submit} initialValues={initialValues} keepDirtyOnReinitialize>
+    <Form onSubmit={submit} initialValues={initialValues.current}>
       {({ pristine }) => (
         <PatronRequestFormPane titleId="ui-rs.createPatronRequest" submitDisabled={pristine} onClose={close}>
           <PatronRequestForm selectOptions={options} prefillId={prefillId} requireTier />

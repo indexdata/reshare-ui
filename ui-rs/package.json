@@ -71,7 +71,8 @@
       "tags": "1.0"
     },
     "optionalOkapiInterfaces": {
-      "dms": "0.0"
+      "dms": "0.0",
+      "users": "16.0"
     },
     "permissionSets": [
       {
