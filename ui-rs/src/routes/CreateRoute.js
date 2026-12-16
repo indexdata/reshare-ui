@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useRef } from 'react';
+import React, { useContext, useRef } from 'react';
 import omit from 'lodash/omit';
 import { Form } from 'react-final-form';
 import { useMutation, useQueryClient } from 'react-query';
@@ -43,23 +43,23 @@ const CreateRoute = ({ match }) => {
 
   const prefillId = match.params?.prefillId;
   const onlyLocation = options.locations?.length === 1 ? options.locations[0].value : undefined;
-  const { givenName, surname } = staff;
-  // Keep initialValues stable so rerenders don't reinitialize the form
-  // and undo catalog prefill. A staff requester starts with their own name.
-  const initialValues = useMemo(() => ({
-    serviceInfo: { serviceType: 'Loan' },
-    ...(prefillId && { bibliographicInfo: { supplierUniqueRecordId: prefillId } }),
-    ...(onlyLocation && { requesterPickupLocationId: onlyLocation }),
-    ...((givenName || surname) && { patronInfo: { givenName, surname } }),
-  }), [prefillId, onlyLocation, givenName, surname]);
-
-  // Gate only the first mount, waiting for the staff name too so it is in the
-  // first initialValues. A later refetch (on reconnect, or a directory refresh
-  // that switches on Staff mode) can unsettle a lookup again; unmounting then
-  // would discard the draft, which keepDirtyOnReinitialize cannot protect.
-  const ready = useRef(false);
-  if (optionsLoaded && staff.isSettled) ready.current = true;
-  if (!ready.current) return null;
+  // Fix initialValues when the form first opens, waiting for the staff name so
+  // it is in them. Never change or unmount afterwards: a reinitialize keeps only
+  // dirty registered fields, so it would drop catalog prefill values that have no
+  // field (such as seriesTitle or undisplayed identifiers), and an unmount would
+  // drop the whole draft. A later Directory refresh (say, one that switches
+  // Staff mode or the pickup locations) therefore leaves the open draft alone.
+  const initialValues = useRef(null);
+  if (!initialValues.current && optionsLoaded && staff.isSettled) {
+    const { givenName, surname } = staff;
+    initialValues.current = {
+      serviceInfo: { serviceType: 'Loan' },
+      ...(prefillId && { bibliographicInfo: { supplierUniqueRecordId: prefillId } }),
+      ...(onlyLocation && { requesterPickupLocationId: onlyLocation }),
+      ...((givenName || surname) && { patronInfo: { givenName, surname } }),
+    };
+  }
+  if (!initialValues.current) return null;
 
   // Under an NCIP lookup the name and email fields are hidden but keep their
   // values, e.g. a name entered before a directory refresh switched the lookup
@@ -80,7 +80,7 @@ const CreateRoute = ({ match }) => {
   };
 
   return (
-    <Form onSubmit={submit} initialValues={initialValues} keepDirtyOnReinitialize>
+    <Form onSubmit={submit} initialValues={initialValues.current}>
       {({ pristine }) => (
         <PatronRequestFormPane titleId="ui-rs.createPatronRequest" submitDisabled={pristine} onClose={close}>
           <PatronRequestForm selectOptions={options} prefillId={prefillId} requireTier />

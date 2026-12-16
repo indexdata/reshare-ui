@@ -60,7 +60,9 @@ The create form follows the tenant institution's Directory settings:
   the name. Under a patron lookup the setting is ignored, because the broker cannot
   validate a request without a patron.
 
-Name and email fields hidden by a patron lookup are never submitted.
+Name and email fields hidden by a patron lookup are never submitted. An open form
+keeps the values it started with: a Directory change made meanwhile, such as
+switching Staff mode, applies to the next form.
 
 ## Release Procedures
 * To prepare for a release, create a branch called release-N.N.x where N.N is the major and minor versions, and x is the letter x.

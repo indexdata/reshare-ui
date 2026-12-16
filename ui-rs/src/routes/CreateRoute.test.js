@@ -61,6 +61,14 @@ const catalog = {
     },
     publicationInfo: { publicationType: { '#text': 'book' }, publisher: 'First Press' },
   },
+  // Values the form has no field for, which only the draft's own state carries.
+  '303': {
+    bibliographicInfo: {
+      title: 'Third Record',
+      seriesTitle: 'Third Series',
+      bibliographicItemId: [{ bibliographicItemIdentifier: '2001012345', bibliographicItemIdentifierCode: { '#text': 'LCCN' } }],
+    },
+  },
   '202': { bibliographicInfo: { title: 'Second Record', author: 'Second Author' } },
 };
 const prefillFromCatalog = url => {
@@ -359,13 +367,14 @@ describe('CreateRoute', () => {
       expect((await submitLoan()).patronInfo).toEqual({ patronId: 'p1' });
     });
 
-    it('clears untouched staff names and keeps typed ones after a switch to Patron without a lookup', async () => {
+    // An open draft keeps its starting values; the name stays visible to correct.
+    it('keeps the staff name visible and editable after a switch to Patron without a lookup', async () => {
       const { queryClient } = renderCreate({ owned: staffEntries() });
       await formRendered();
       setField('patronInfo.surname', 'Typed');
 
       await switchToPatron(queryClient, ownedEntries);
-      await waitFor(() => expect(fieldByName('patronInfo.givenName')).toHaveValue(''));
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('Grace');
       expect(fieldByName('patronInfo.surname')).toHaveValue('Typed');
     });
 
@@ -627,6 +636,35 @@ describe('CreateRoute', () => {
       })));
       expect(fieldByName('bibliographicInfo.title')).toHaveValue('Typed Title');
       expect(fieldByName('bibliographicInfo.supplierUniqueRecordId')).toHaveValue('999');
+    });
+
+    // A Directory refresh mid-draft must not reinitialize the form, which would
+    // drop catalog values that have no field.
+    it.each([
+      ['switches on Staff mode', staffEntries(), true],
+      ['leaves a single pickup location', { items: [institution, westBranch] }, false],
+    ])('keeps catalog values without a field when a directory refresh %s', async (_description, owned, staffLookup) => {
+      const { queryClient } = renderCreate();
+      await formRendered();
+      lookUp('303');
+      await waitFor(() => expect(fieldByName('bibliographicInfo.title')).toHaveValue('Third Record'));
+
+      mockOkapi.setResponses({ 'directory/entries/owned': owned, 'directory/openapi.json': directorySpec, users: staffUsers });
+      await queryClient.refetchQueries(['directory/entries/owned']);
+      // Staff mode starts the user lookup only once the refreshed entries render.
+      if (staffLookup) await waitFor(() => expect(mockOkapi.calledUrls().some(url => url.startsWith('users'))).toBe(true));
+      await settleQueries(queryClient);
+
+      fillRequiredFields();
+      setField('requesterPickupLocationId', 'branch-w');
+      fireEvent.click(document.querySelector('button[type="submit"]'));
+      await waitFor(() => expect(mockOkapi.post).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(document.querySelector('button[type="submit"]')).toBeNull());
+      const { bibliographicInfo } = mockOkapi.post.mock.calls[0][1].json.illRequest;
+      expect(bibliographicInfo.seriesTitle).toBe('Third Series');
+      expect(bibliographicInfo.bibliographicItemId).toContainEqual(
+        { bibliographicItemIdentifier: '2001012345', bibliographicItemIdentifierCode: { '#text': 'LCCN' } }
+      );
     });
 
     it('populates the form from the route id on load', async () => {
