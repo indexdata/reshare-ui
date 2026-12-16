@@ -44,6 +44,24 @@ Read the [Stripes Module Developer's Guide](https://github.com/folio-org/stripes
 
 Update this README with information about your app.
 
+## Request form: patron or staff requester
+
+The create form follows the tenant institution's Directory settings:
+
+* With an NCIP patron lookup (`lmsConfig.address` set and `lookupUserEnabled` not
+  false), the requesting user (patron id) is required; the broker looks up the
+  patron's name and email.
+* Without one, the patron's name is required and the requesting user and email are
+  optional.
+* `illConfig.requesterSource` `Staff` applies only without a patron lookup. The
+  logged-in staff member is the requester: the requesting user stays optional, and
+  the name is prefilled from mod-users (`users?query=username==<login name>`), so
+  staff need `users.collection.get`. If the lookup fails or finds nobody, staff type
+  the name. Under a patron lookup the setting is ignored, because the broker cannot
+  validate a request without a patron.
+
+Name and email fields hidden by a patron lookup are never submitted.
+
 ## Release Procedures
 * To prepare for a release, create a branch called release-N.N.x where N.N is the major and minor versions, and x is the letter x.
 * Push a tag to the release branch when changes are finalized.

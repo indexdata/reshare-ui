@@ -3,7 +3,7 @@ import { Route } from 'react-router-dom';
 import { createMemoryHistory } from 'history';
 import { fireEvent, screen, waitFor } from '@folio/jest-config-stripes/testing-library/react';
 
-import { renderWithRs } from '@projectreshare/stripes-reshare/testing/renderWithRs';
+import { renderWithRs, settleQueries } from '@projectreshare/stripes-reshare/testing/renderWithRs';
 import { makeOkapiKyMock } from '@projectreshare/stripes-reshare/testing/okapiKyMock';
 import { quietQueryLog } from '@projectreshare/stripes-reshare/testing/quietQueryLog';
 import CreateRoute from './CreateRoute';
@@ -69,11 +69,20 @@ const prefillFromCatalog = url => {
   return record;
 };
 
-const renderCreate = ({ owned = ownedEntries, spec = directorySpec, ...options } = {}) => {
+// The logged-in staff member as mod-users returns them, found by the session username.
+const staffUsers = { users: [{ id: 'staff-user-1', username: 'staff.member', personal: { firstName: 'Grace', lastName: 'Hopper' } }] };
+const staffEntries = (lmsConfig) => ({ items: [
+  { ...institution, illConfig: { ...institution.illConfig, requesterSource: 'Staff' }, ...(lmsConfig && { lmsConfig }) },
+  westBranch,
+  eastBranch,
+] });
+
+const renderCreate = ({ owned = ownedEntries, spec = directorySpec, users = staffUsers, ...options } = {}) => {
   mockOkapi.setResponses({
     'directory/entries/owned': owned,
     'directory/openapi.json': spec,
     'broker/patron_requests/prefill': prefillFromCatalog,
+    users,
   });
   return renderWithRs(
     <CalloutContext.Provider value={{ sendCallout }}>
@@ -224,6 +233,147 @@ describe('CreateRoute', () => {
     await formRendered();
 
     expect(fieldByName('patronInfo.givenName')).toBeDefined();
+  });
+
+  describe('staff requester', () => {
+    const submitLoan = async () => {
+      setField('bibliographicInfo.title', 'Test Title');
+      setField('bibliographicInfo.author', 'Some Author');
+      setField('requesterPickupLocationId', 'branch-e');
+      fireEvent.click(document.querySelector('button[type="submit"]'));
+      await waitFor(() => expect(mockOkapi.post).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(document.querySelector('button[type="submit"]')).toBeNull());
+      return mockOkapi.post.mock.calls[0][1].json.illRequest;
+    };
+
+    it('fills the name from mod-users by login name and needs no patron id', async () => {
+      renderCreate({ owned: staffEntries() });
+      await formRendered();
+
+      expect(mockOkapi.calledUrls()).toContain(`users?${new URLSearchParams({ query: 'username=="staff.member"', limit: '1' })}`);
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('Grace');
+      expect(fieldByName('patronInfo.surname')).toHaveValue('Hopper');
+      expect(fieldByName('patronInfo.patronId')).not.toBeRequired();
+
+      expect((await submitLoan()).patronInfo).toEqual({ givenName: 'Grace', surname: 'Hopper' });
+    });
+
+    // Staff mode is for requesters without an NCIP patron lookup; under one the
+    // broker cannot validate a request without a patron.
+    it('still requires a patron id under an NCIP lookup, without looking the user up', async () => {
+      renderCreate({ owned: staffEntries({ address: 'https://lms.example/ncip' }) });
+      await formRendered();
+
+      expect(fieldByName('patronInfo.patronId')).toBeRequired();
+      expect(fieldByName('patronInfo.givenName')).toBeUndefined();
+      expect(mockOkapi.calledUrls().filter(url => url.startsWith('users'))).toEqual([]);
+    });
+
+    it.each([
+      ['the user is not found', { users: [] }],
+      ['the lookup fails', () => { throw new Error('Forbidden'); }],
+    ])('leaves the name for staff to type when %s', async (_description, users) => {
+      renderCreate({ owned: staffEntries(), users });
+      await formRendered();
+
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('');
+      expect(fieldByName('patronInfo.givenName')).toBeRequired();
+    });
+
+    // A lookup that unsettles again after the form opened must not unmount it.
+    it('keeps a draft typed after a failed lookup when the lookup runs again', async () => {
+      const { queryClient } = renderCreate({ owned: staffEntries(), users: () => { throw new Error('Forbidden'); } });
+      await formRendered();
+      setField('patronInfo.givenName', 'Typed');
+      setField('bibliographicInfo.title', 'Draft Title');
+
+      // Hold the refetch open so the form renders while the lookup is loading again.
+      let answer;
+      const pending = new Promise(resolve => { answer = resolve; });
+      mockOkapi.setResponses({ 'directory/entries/owned': staffEntries(), 'directory/openapi.json': directorySpec, users: () => pending });
+      const refetched = queryClient.refetchQueries(['users']);
+      await waitFor(() => expect(queryClient.isFetching()).toBeGreaterThan(0));
+      expect(fieldByName('bibliographicInfo.title')).toHaveValue('Draft Title');
+      answer(staffUsers);
+      await refetched;
+      await settleQueries(queryClient);
+
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('Typed');
+      expect(fieldByName('bibliographicInfo.title')).toHaveValue('Draft Title');
+    });
+
+    it('keeps a draft when a directory refresh switches on Staff mode', async () => {
+      const { queryClient } = renderCreate();
+      await formRendered();
+      setField('patronInfo.givenName', 'Ada');
+      setField('bibliographicInfo.title', 'Draft Title');
+
+      mockOkapi.setResponses({ 'directory/entries/owned': staffEntries(), 'directory/openapi.json': directorySpec, users: staffUsers });
+      await queryClient.refetchQueries(['directory/entries/owned']);
+      await waitFor(() => expect(mockOkapi.calledUrls().some(url => url.startsWith('users'))).toBe(true));
+      await settleQueries(queryClient);
+
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('Ada');
+      expect(fieldByName('bibliographicInfo.title')).toHaveValue('Draft Title');
+    });
+
+    // The Directory switches the institution back to Patron while a draft is open.
+    const switchToPatron = async (queryClient, owned) => {
+      mockOkapi.setResponses({ 'directory/entries/owned': owned, 'directory/openapi.json': directorySpec, users: staffUsers });
+      await queryClient.refetchQueries(['directory/entries/owned']);
+      await settleQueries(queryClient);
+    };
+
+    it.each([
+      ['untouched', () => {}],
+      ['edited by staff', () => {
+        setField('patronInfo.givenName', 'Edited');
+        setField('patronEmail', 'staff@example.org');
+      }],
+    ])('sends no hidden %s staff name after a switch to Patron under an NCIP lookup', async (_description, edit) => {
+      const { queryClient } = renderCreate({ owned: staffEntries() });
+      await formRendered();
+      expect(fieldByName('patronInfo.givenName')).toHaveValue('Grace');
+      edit();
+
+      await switchToPatron(queryClient, lookupEntries);
+      await waitFor(() => expect(fieldByName('patronInfo.givenName')).toBeUndefined());
+      expect(fieldByName('patronInfo.patronId')).toBeRequired();
+
+      setField('patronInfo.patronId', 'p1');
+      expect((await submitLoan()).patronInfo).toEqual({ patronId: 'p1' });
+    });
+
+    // Nothing reinitializes the form here, so only the submit keeps the hidden name out.
+    it('sends no hidden patron name typed before an NCIP lookup was switched on', async () => {
+      const { queryClient } = renderCreate();
+      await formRendered();
+      setField('patronInfo.givenName', 'Ada');
+      setField('patronInfo.surname', 'Lovelace');
+      setField('patronEmail', 'ada@example.org');
+
+      await switchToPatron(queryClient, lookupEntries);
+      await waitFor(() => expect(fieldByName('patronInfo.givenName')).toBeUndefined());
+
+      setField('patronInfo.patronId', 'p1');
+      expect((await submitLoan()).patronInfo).toEqual({ patronId: 'p1' });
+    });
+
+    it('clears untouched staff names and keeps typed ones after a switch to Patron without a lookup', async () => {
+      const { queryClient } = renderCreate({ owned: staffEntries() });
+      await formRendered();
+      setField('patronInfo.surname', 'Typed');
+
+      await switchToPatron(queryClient, ownedEntries);
+      await waitFor(() => expect(fieldByName('patronInfo.givenName')).toHaveValue(''));
+      expect(fieldByName('patronInfo.surname')).toHaveValue('Typed');
+    });
+
+    it('does not look the user up for a patron requester', async () => {
+      renderCreate();
+      await formRendered();
+      expect(mockOkapi.calledUrls().filter(url => url.startsWith('users'))).toEqual([]);
+    });
   });
 
   it('surfaces an HTTP failure as an error callout and keeps the form mounted', async () => {

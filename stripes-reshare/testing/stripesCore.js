@@ -16,6 +16,8 @@ const makeStripesCoreMock = (getOkapiKy, getReshareConfig = () => ({})) => ({
     currency: 'USD',
     hasPerm: () => true,
     config: { reshare: getReshareConfig() },
+    // The logged-in session's user, as stripes-core stores it.
+    user: { user: { id: 'staff-user-1', username: 'staff.member' } },
   }),
   useOkapiKy: () => getOkapiKy(),
   CalloutContext: React.createContext(null),
