@@ -33,7 +33,8 @@ jest.mock('@projectreshare/stripes-reshare', () => ({
 // FlowRoute receives request/actions as props; its only query is the owned
 // directory entries, which carry the discovery link template.
 const mockOkapi = makeOkapiKyMock();
-jest.mock('@folio/stripes/core', () => require('#/test/stripesCore').makeStripesCoreMock(() => mockOkapi));
+let mockReshareOverrides = {};
+jest.mock('@folio/stripes/core', () => require('#/test/stripesCore').makeStripesCoreMock(() => mockOkapi, () => mockReshareOverrides));
 
 const { CalloutContext } = require('@folio/stripes/core');
 
@@ -169,6 +170,7 @@ const rowContaining = (text) => {
 describe('FlowRoute', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReshareOverrides = {};
     mockIsActionPending.mockReturnValue(false);
     mockOkapi.setResponses({
       'directory/entries/owned': { items: [{ id: 'inst', type: 'Institution', discoveryConfig: { itemLinkTemplate: 'https://discovery.example/inventory/view/{itemid}' } }] },
@@ -212,11 +214,11 @@ describe('FlowRoute', () => {
     expect(screen.getByText('Express')).toBeInTheDocument();
     expect(screen.queryByText('ui-rs.information.tier')).toBeNull();
 
-    // Cost is the accepted priced condition, which supersedes the 25.00 USD
-    // maximum; the table also holds a rejected 12.5 USD and a pending 4 EUR,
+    // Cost stays the 25.00 USD maximum; the accepted priced condition is shown
+    // beside it. The table also holds a rejected 12.5 USD and a pending 4 EUR,
     // so this proves the receipt filter.
-    expect(screen.getByText('ui-rs.information.cost').parentElement.textContent).toContain('9 USD');
-    expect(screen.queryByText('25.00 USD')).toBeNull();
+    expect(screen.getByText('ui-rs.information.cost').parentElement.textContent).toContain('25.00 USD');
+    expect(screen.getByText('ui-rs.information.agreedCost').parentElement.textContent).toContain('9.00 USD');
 
     // Requesting user, with the id linked through patronURL.
     expect(screen.getByText('flow-surname')).toBeInTheDocument();
@@ -241,23 +243,21 @@ describe('FlowRoute', () => {
       expect(screen.getByText('Express loan')).toBeInTheDocument();
       expect(screen.queryByText('ui-rs.information.serviceLevel')).toBeNull();
       expect(screen.queryByText('Express')).toBeNull();
-      expect(costShown()).toContain('9 USD');
     });
 
-    it('shows the maximum cost until a priced condition is accepted', () => {
+    it('shows no agreed cost until a priced condition is accepted', () => {
       withTiers(expressLoan(25));
       useNotificationList.mockReturnValue({ data: { items: [] } });
       renderFlowRoute();
 
       expect(costShown()).toContain('25.00 USD');
+      expect(screen.queryByText('ui-rs.information.agreedCost')).toBeNull();
     });
 
-    it('spells out the zero of a free tier', () => {
-      withTiers(expressLoan(0));
+    it('spells out zero when the request sends no maximum cost', () => {
       useNotificationList.mockReturnValue({ data: { items: [] } });
       renderFlowRoute({ ...requestFixture, illRequest: { ...requestFixture.illRequest, billingInfo: undefined } });
 
-      expect(screen.getByText('Express loan')).toBeInTheDocument();
       expect(costShown()).toContain('0.00 USD');
     });
 
@@ -269,6 +269,14 @@ describe('FlowRoute', () => {
       expect(screen.getByText('Express')).toBeInTheDocument();
       expect(screen.queryByText('Express loan')).toBeNull();
       expect(costShown()).toContain('25.00 USD');
+    });
+
+    it('shows neither cost when the tenant hides costs', () => {
+      mockReshareOverrides = { showCost: false };
+      renderFlowRoute();
+
+      expect(screen.queryByText('ui-rs.information.cost')).toBeNull();
+      expect(screen.queryByText('ui-rs.information.agreedCost')).toBeNull();
     });
 
     it('shows neither until our tiers are known', () => {
