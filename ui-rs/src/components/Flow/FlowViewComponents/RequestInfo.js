@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Accordion, Col, Headline, KeyValue, Layout, NoValue, Row } from '@folio/stripes/components';
+import { useStripes } from '@folio/stripes/core';
 import { useTiers } from '@projectreshare/stripes-reshare';
 
 import formatCosts from '#/util/formatCosts';
-import { findAgreedCost, formatConditionCost } from '#/util/formatCondition';
+import { findAgreedCost } from '#/util/formatCondition';
 import { findMatchingTier } from '#/util/tiers';
 import { useNotificationList } from '../../chat/useNotifications';
 import DueDate from '../../DueDate';
@@ -29,22 +30,27 @@ const RequestInfo = ({ request }) => {
 
   const { serviceType } = serviceInfo;
   const serviceLevel = serviceInfo.serviceLevel?.['#text'];
-  const maximumCost = formatCosts(illRequest.billingInfo?.maximumCosts);
+  const stripes = useStripes();
+  const showCost = stripes.config?.reshare?.showCost;
+
+  // Cost is what the requester offered: its maximum, or zero when it sent none,
+  // which the broker reads as reciprocal. A cost the supplier quoted on a
+  // condition and the requester accepted is shown beside it.
+  const cost = formatCosts(illRequest.billingInfo?.maximumCosts)
+    ?? formatCosts({ monetaryValue: '0.00', currencyCode: { '#text': stripes.currency } });
 
   // Shares its query key with the chat badge ViewRoute already fetches.
   const { data: notifications } = useNotificationList(request?.id);
-  const agreedCost = findAgreedCost(notifications?.items, request?.supplierSymbol);
+  const agreedCondition = findAgreedCost(notifications?.items, request?.supplierSymbol);
+  // To the cent, as the maximum is sent.
+  const agreedCost = agreedCondition && formatCosts({
+    monetaryValue: Number(agreedCondition.cost).toFixed(2),
+    currencyCode: { '#text': agreedCondition.currency },
+  });
 
-  // Without a matching tier the level is shown instead. Cost is the maximum,
-  // superseded by an accepted condition; a free tier sends none, so shows its zero.
+  // Without a matching tier the level is shown instead.
   const { tiers, isSettled: tiersSettled } = useTiers();
   const tier = findMatchingTier(illRequest, tiers);
-  const freeTier = tier?.cost === 0
-    ? formatCosts({ monetaryValue: '0.00', currencyCode: { '#text': tier.currency } })
-    : undefined;
-  const cost = (agreedCost !== undefined ? formatConditionCost(agreedCost) : undefined)
-    ?? maximumCost
-    ?? freeTier;
 
   const onLoan = ['Loaned', 'Overdue', 'Recalled'].includes(request?.illResponse?.statusInfo?.status);
 
@@ -93,7 +99,8 @@ const RequestInfo = ({ request }) => {
                 'ui-rs.information.serviceLevel',
                 <FormattedMessage id={`stripes-reshare.iso18626.ServiceLevel.${serviceLevel}`} defaultMessage={serviceLevel} />
               )}
-            {cost !== undefined && colKeyVal('ui-rs.information.cost', cost)}
+            {showCost && colKeyVal('ui-rs.information.cost', cost)}
+            {showCost && agreedCost && colKeyVal('ui-rs.information.agreedCost', agreedCost)}
           </Row>
         }
         <Row>

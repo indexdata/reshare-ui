@@ -160,6 +160,7 @@
   "information.state": "State",
   "information.availability": "Availability",
   "information.cost" : "Cost",
+  "information.agreedCost": "Agreed Cost",
   "information.maximumCost" : "Original max cost",
   "information.maximumCostsCurrencyCode" : "Currency code",
   "information.maximumCostsMonetaryValue" : "Monetary value",
