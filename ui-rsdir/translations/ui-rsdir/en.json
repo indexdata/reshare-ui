@@ -173,6 +173,7 @@
   "illConfig.requestIdPrefix.invalid" : "Request ID prefix must be at most 32 letters and digits.",
   "illConfig.duplicateCheckWindowHours" : "Duplicate check window (hours)",
   "illConfig.maxRequestsPerPatron" : "Maximum active requests per patron",
+  "illConfig.requesterSource" : "Requester source",
   "lmsConfig.edit.success" : "LMS configuration updated successfully",
   "lmsConfig.empty" : "No LMS configuration has been saved for this entry.",
   "lmsConfig.address" : "Address",

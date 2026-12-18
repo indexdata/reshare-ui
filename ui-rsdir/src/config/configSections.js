@@ -568,6 +568,12 @@ const illConfigFields = [
     valueType: 'integer',
     minValue: 0,
   },
+  {
+    fieldName: 'requesterSource',
+    valueType: 'string',
+    validChoices: ['Patron', 'Staff'],
+    nullOnEmpty: true,
+  },
 ];
 
 const discoveryConfigFields = [
