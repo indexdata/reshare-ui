@@ -584,6 +584,38 @@ describe('directory entries', () => {
     expect(screen.getByRole('combobox', { name: 'loadBalancingPolicy' })).toHaveValue('');
   });
 
+  it('sets the ILL requester source and clears it with null', async () => {
+    let savedEntry = entry;
+    mockOkapi.setResponses(responses({ 'directory/entries/by-id/e1': () => savedEntry }));
+    const saveEntry = async (_path, { json }) => {
+      savedEntry = { ...savedEntry, illConfig: { ...savedEntry.illConfig, ...json.illConfig } };
+      return { text: async () => JSON.stringify(savedEntry) };
+    };
+    mockOkapi.patch.mockImplementationOnce(saveEntry).mockImplementationOnce(saveEntry);
+    renderDirectory(['/directory/entries/e1/illconfig']);
+
+    await screen.findByText('1.5');
+    fireEvent.click(document.getElementById('edit-ill-config-requesterSource'));
+    const input = screen.getByRole('combobox', { name: 'requesterSource' });
+    expect(within(input).getAllByRole('option').map(option => option.value)).toEqual(['', 'Patron', 'Staff']);
+    fireEvent.change(input, { target: { value: 'Staff' } });
+    fireEvent.click(document.getElementById('save-ill-config-requesterSource'));
+    await waitFor(() => expect(mockOkapi.patch).toHaveBeenCalledWith(
+      'directory/entries/by-id/e1',
+      { json: { illConfig: { requesterSource: 'Staff' } } }
+    ));
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'requesterSource' })).not.toBeInTheDocument());
+    expect(screen.getByText('Staff')).toBeInTheDocument();
+
+    fireEvent.click(document.getElementById('edit-ill-config-requesterSource'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'requesterSource' }), { target: { value: '' } });
+    fireEvent.click(document.getElementById('save-ill-config-requesterSource'));
+    await waitFor(() => expect(mockOkapi.patch).toHaveBeenLastCalledWith(
+      'directory/entries/by-id/e1',
+      { json: { illConfig: { requesterSource: null } } }
+    ));
+  });
+
   it('edits an optional non-negative minimum cost in the ILL configuration', async () => {
     renderDirectory(['/directory/entries/e1/illconfig']);
 
