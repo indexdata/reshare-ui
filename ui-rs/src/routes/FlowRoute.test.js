@@ -464,6 +464,10 @@ describe('FlowRoute', () => {
   });
 
   describe('due dates', () => {
+    // the dates entered below must not be in the past
+    beforeAll(() => jest.useFakeTimers({ now: new Date(2026, 0, 15, 12), advanceTimers: true }));
+    afterAll(() => jest.useRealTimers());
+
     const dueDateInput = label => screen.getByLabelText(label);
     const toggle = (name, scope = screen) => scope.getByRole('button', { name });
     const reqIdInput = () => screen.getAllByRole('textbox').find(input => input.getAttribute('name') === 'reqId');
