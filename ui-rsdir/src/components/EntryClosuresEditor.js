@@ -267,7 +267,7 @@ const EntryClosuresEditor = ({ id }) => {
           key={editingClosure?.id || 'create'}
           onSubmit={submit}
           initialValues={editingClosure}
-          validate={validateClosure}
+          validate={values => validateClosure(values, { saved: editingClosure })}
           keepDirtyOnReinitialize
         >
           {({ dirty, handleSubmit, pristine, submitting, invalid }) => (
@@ -283,7 +283,7 @@ const EntryClosuresEditor = ({ id }) => {
               open
             >
               <form onSubmit={handleSubmit} id="form-closure">
-                <ClosureForm />
+                <ClosureForm saved={editingClosure} />
                 <FormattedMessage id="ui-rsdir.confirmDirtyNavigate">
                   {prompt => <Prompt when={dirty && !submitting} message={prompt[0]} />}
                 </FormattedMessage>

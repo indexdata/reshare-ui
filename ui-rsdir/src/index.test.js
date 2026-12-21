@@ -805,13 +805,13 @@ describe('directory entries', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'ui-rsdir.add' }));
     fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.reason/), { target: { value: 'fixture-new-closure' } });
-    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.startDate/), { target: { value: '2026-04-01' } });
-    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.endDate/), { target: { value: '2026-04-03' } });
+    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.startDate/), { target: { value: '2099-04-01' } });
+    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.endDate/), { target: { value: '2099-04-03' } });
     fireEvent.click(screen.getByRole('button', { name: 'ui-rsdir.create' }));
 
     await waitFor(() => expect(mockOkapi.post).toHaveBeenCalledWith(
       'directory/closures',
-      { json: { entry: 'e1', startDate: '2026-04-01', endDate: '2026-04-03', reason: 'fixture-new-closure' } }
+      { json: { entry: 'e1', startDate: '2099-04-01', endDate: '2099-04-03', reason: 'fixture-new-closure' } }
     ));
 
     fireEvent.click(document.getElementById('clickable-delete-closure-c1'));
@@ -855,12 +855,12 @@ describe('directory entries', () => {
     expect(await screen.findByText('fixture-closure')).toBeInTheDocument();
 
     fireEvent.click(document.getElementById('clickable-edit-closure-c1'));
-    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.endDate/), { target: { value: '2026-06-08' } });
+    fireEvent.change(screen.getByLabelText(/ui-rsdir\.closure\.endDate/), { target: { value: '2099-06-08' } });
     fireEvent.click(screen.getByRole('button', { name: 'ui-rsdir.edit.submit' }));
 
     await waitFor(() => expect(mockOkapi.patch).toHaveBeenCalledWith(
       'directory/closures/c1',
-      { json: { endDate: '2026-06-08' } }
+      { json: { endDate: '2099-06-08' } }
     ));
     await waitFor(() => expect(screen.queryByLabelText(/ui-rsdir\.closure\.reason/)).not.toBeInTheDocument());
   });

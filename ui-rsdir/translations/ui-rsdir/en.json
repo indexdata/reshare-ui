@@ -60,6 +60,7 @@
   "closure.edit.error" : "Error updating closure",
   "closure.edit.success" : "Closure updated successfully",
   "closure.endBeforeStart" : "End date must not be before the start date.",
+  "closure.past" : "Date must not be in the past.",
   "closure.inheritedFrom" : "Inherited from {type}",
   "closure.inheritedFromParent" : "Inherited from parent",
   "closure.reason" : "Reason",
